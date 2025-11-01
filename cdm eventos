@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Archivo de Eventos - Vestidor (demo)</title>
+  <style>
+    :root{
+      --bg:#1e1e2f; --card:#2e2e44; --accent:#ff6ea7; --muted:#bdb8d6;
+      --panel-w:260px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, system-ui, Arial;background:linear-gradient(180deg,var(--bg),#141421);color:#fff}
+    header{padding:18px 24px;border-bottom:1px solid rgba(255,255,255,0.03);display:flex;align-items:center;gap:16px}
+    header h1{margin:0;font-size:18px;color:var(--accent)}
+    .app{display:flex;height:calc(100vh - 64px)}
+    .left{width:var(--panel-w);background:rgba(255,255,255,0.02);padding:18px;overflow:auto}
+    .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+    .right{width:var(--panel-w);background:rgba(255,255,255,0.02);padding:18px;overflow:auto}
+
+    .events-list h3{margin-top:0;color:var(--muted);font-size:13px}
+    .event{background:var(--card);padding:10px;border-radius:10px;margin-bottom:10px;cursor:pointer}
+    .event small{display:block;color:var(--muted);font-size:12px}
+
+    .canvas-wrap{background:#0f0f19;padding:20px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,0.6);width:420px}
+    #avatar{width:360px;height:540px;background:linear-gradient(180deg,#2b2440,#1b1530);border-radius:12px;display:block;margin:0 auto}
+    .controls h4{margin:6px 0;color:var(--muted);font-size:13px}
+    .controls .category{background:var(--card);padding:8px;border-radius:10px;margin-bottom:10px}
+    .options{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+    .opt{width:60px;height:60px;border-radius:8px;background:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;border:2px solid transparent}
+    .opt img{width:100%;height:100%;object-fit:cover}
+    .opt.selected{border-color:var(--accent)}
+    .actions{display:flex;gap:8px;margin-top:10px}
+    .btn{background:var(--accent);color:#111;padding:8px 10px;border-radius:8px;border:none;cursor:pointer}
+    .mutebtn{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    .uploader{font-size:13px;color:var(--muted);margin-top:6px}
+
+    footer{padding:10px;text-align:center;color:var(--muted);font-size:13px}
+
+    /* responsive */
+    @media(max-width:880px){.left,.right{display:none}.app{height:auto}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Archivo de Eventos · Vestidor demo</h1>
+    <div style="margin-left:auto;color:var(--muted);font-size:13px">Demo: usa uploads para probar</div>
+  </header>
+
+  <div class="app">
+    <aside class="left">
+      <div class="events-list">
+        <h3>Eventos (ejemplo)</h3>
+        <div class="event" data-event="halloween2015"><strong>🎃 Halloween 2015</strong><small>Misiones: Buscar caramelos | Premios: Outfit espeluznante</small></div>
+        <div class="event" data-event="navidad2016"><strong>🎄 Navidad 2016</strong><small>Misiones: Intercambio de regalos | Premios: Abrigo navideño</small></div>
+        <div class="event" data-event="sanvalentin2017"><strong>💘 San Valentín 2017</strong><small>Misiones: Completar rutas románticas | Premios: Vestido de amor</small></div>
+
+        <h3>Buscar evento</h3>
+        <input id="searchEvent" placeholder="buscar..." style="width:100%;padding:8px;border-radius:8px;border:0;background:rgba(255,255,255,0.02);color:#fff;margin-top:8px">
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+      <div>
+        <h3>Instrucciones</h3>
+        <p style="color:var(--muted);font-size:13px">Haz click en un evento para ver su descripción y opcionalmente cargar los atuendos si los tienes. Usa la sección derecha para seleccionar capas.</p>
+      </div>
+    </aside>
+
+    <main class="center">
+      <div class="canvas-wrap">
+        <canvas id="avatar" width="360" height="540"></canvas>
+        <div style="text-align:center;margin-top:10px">
+          <div class="actions">
+            <button class="btn" id="downloadBtn">Descargar imagen</button>
+            <button class="mutebtn" id="resetBtn">Resetear</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="width:420px;margin-top:14px;color:var(--muted);font-size:13px">
+        <strong id="eventTitle">Ningún evento seleccionado</strong>
+        <p id="eventDesc">Selecciona un evento desde la izquierda para cargar su misión y prendas relacionadas (si las has subido).</p>
+      </div>
+    </main>
+
+    <aside class="right">
+      <div class="controls">
+        <h4>Capas (orden: piel → ropa → pelo → accesorios)</h4>
+
+        <div class="category" data-cat="skin">
+          <div style="display:flex;justify-content:space-between;align-items:center"><strong>👩 Piel</strong><small class="uploader">(opcional)</small></div>
+          <div class="options" id="opts-skin"></div>
+          <input type="file" accept="image/*" data-target="skin" class="fileinput uploader" />
+        </div>
+
+        <div class="category" data-cat="hair">
+          <div style="display:flex;justify-content:space-between;align-items:center"><strong>💇 Pelo</strong><small class="uploader">sube o elige</small></div>
+          <div class="options" id="opts-hair"></div>
+          <input type="file" accept="image/*" data-target="hair" class="fileinput uploader" />
+        </div>
+
+        <div class="category" data-cat="top">
+          <div style="display:flex;justify-content:space-between;align-items:center"><strong>👗 Superior</strong></div>
+          <div class="options" id="opts-top"></div>
+          <input type="file" accept="image/*" data-target="top" class="fileinput uploader" />
+        </div>
+
+        <div class="category" data-cat="bottom">
+          <div style="display:flex;justify-content:space-between;align-items:center"><strong>👖 Inferior</strong></div>
+          <div class="options" id="opts-bottom"></div>
+          <input type="file" accept="image/*" data-target="bottom" class="fileinput uploader" />
+        </div>
+
+        <div class="category" data-cat="acc">
+          <div style="display:flex;justify-content:space-between;align-items:center"><strong>🎀 Accesorios</strong></div>
+          <div class="options" id="opts-acc"></div>
+          <input type="file" accept="image/*" data-target="acc" class="fileinput uploader" />
+        </div>
+
+      </div>
+    </aside>
+  </div>
+
+  <footer>Hecho como base fan-made · Sustituye las imágenes por tus propios assets</footer>
+
+<script>
+// --- demo data & state ---
+const events = {
+  halloween2015:{title:'Halloween 2015', desc:'Buscar caramelos escondidos por episodios. Recompensa: Outfit espeluznante.', outfits:{top:'h_top_1',bottom:'h_bottom_1',hair:'h_hair_1'}},
+  navidad2016:{title:'Navidad 2016', desc:'Intercambio de regalos y minijuegos. Recompensa: Abrigo navideño.', outfits:{top:'n_top_1',bottom:'n_bottom_1',hair:'n_hair_1'}},
+  sanvalentin2017:{title:'San Valentín 2017', desc:'Rutas románticas y pruebas. Recompensa: Vestido de amor.', outfits:{top:'s_top_1',bottom:'s_bottom_1',hair:'s_hair_1'}}
+}
+
+const state = {layers:{skin:null,hair:null,top:null,bottom:null,acc:null},assets:{skin:{},hair:{},top:{},bottom:{},acc:{}}}
+
+const canvas = document.getElementById('avatar');
+const ctx = canvas.getContext('2d');
+
+// --- helpers to create placeholder svgs so demo works without images ---
+function makePlaceholder(color, text){
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='360' height='540'><rect width='100%' height='100%' fill='${color}'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-size='28' fill='white'>${text}</text></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+// preload default placeholders
+state.assets.skin['def_skin'] = makePlaceholder('#f4c2d7','Piel pred');
+state.assets.hair['def_hair'] = makePlaceholder('#c06','Pelo pred');
+state.assets.top['def_top'] = makePlaceholder('#6aa3ff','Top pred');
+state.assets.bottom['def_bottom'] = makePlaceholder('#7ecf9a','Bottom pred');
+state.assets.acc['def_acc'] = makePlaceholder('#ffd166','Acc pred');
+
+// populate option buttons
+function addOption(cat, key, src){
+  const container = document.getElementById('opts-' + cat);
+  const div = document.createElement('div'); div.className='opt'; div.dataset.key=key;
+  const img = document.createElement('img'); img.src = src; div.appendChild(img);
+  div.addEventListener('click',()=>{
+    // toggle selected
+    [...container.querySelectorAll('.opt')].forEach(o=>o.classList.remove('selected'));
+    div.classList.add('selected');
+    state.layers[cat] = {key,src}; render();
+  });
+  container.appendChild(div);
+}
+
+// initialize defaults
+addOption('skin','def_skin', state.assets.skin['def_skin']);
+addOption('hair','def_hair', state.assets.hair['def_hair']);
+addOption('top','def_top', state.assets.top['def_top']);
+addOption('bottom','def_bottom', state.assets.bottom['def_bottom']);
+addOption('acc','def_acc', state.assets.acc['def_acc']);
+
+// render layers in order
+function render(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // background faint
+  ctx.fillStyle = '#0f0f19'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  const order = ['skin','bottom','top','hair','acc'];
+  order.forEach(cat=>{
+    const layer = state.layers[cat];
+    if(layer && layer.src){
+      const img = new Image();
+      img.onload = ()=>{ ctx.drawImage(img,0,0,canvas.width,canvas.height); };
+      img.src = layer.src;
+    }
+  });
+}
+render();
+
+// file uploads (user can add their own assets to a category)
+document.querySelectorAll('.fileinput').forEach(inp=>{
+  inp.addEventListener('change', async (e)=>{
+    const file = e.target.files[0]; if(!file) return;
+    const target = e.target.dataset.target;
+    const dataUrl = await readFileAsDataURL(file);
+    // create a unique key
+    const key = `${target}_${Date.now()}`;
+    state.assets[target][key] = dataUrl;
+    addOption(target,key,dataUrl);
+  });
+});
+
+function readFileAsDataURL(file){
+  return new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(file); });
+}
+
+// events click
+document.querySelectorAll('.event').forEach(el=>{
+  el.addEventListener('click',()=>{
+    const id = el.dataset.event; const ev = events[id];
+    document.getElementById('eventTitle').textContent = ev.title;
+    document.getElementById('eventDesc').textContent = ev.desc;
+    // try to auto-select outfit parts if asset keys exist
+    Object.entries(ev.outfits).forEach(([cat,key])=>{
+      // keys in demo are names like h_top_1 but user assets will differ; this is demo logic
+      // if found in assets, select it
+      const catMap = {top:'top',bottom:'bottom',hair:'hair'};
+      const c = catMap[cat] || cat;
+      if(state.assets[c] && state.assets[c][key]){
+        state.layers[c] = {key,src:state.assets[c][key]};
+        // mark selected visually
+        const opts = document.getElementById('opts-'+c);
+        [...opts.querySelectorAll('.opt')].forEach(o=>o.classList.toggle('selected', o.dataset.key===key));
+      }
+    });
+    render();
+  });
+});
+
+// search events
+document.getElementById('searchEvent').addEventListener('input', e=>{
+  const q = e.target.value.toLowerCase();
+  document.querySelectorAll('.event').forEach(el=>{
+    el.style.display = (el.textContent.toLowerCase().includes(q))? 'block' : 'none';
+  });
+});
+
+// download
+document.getElementById('downloadBtn').addEventListener('click',()=>{
+  const url = canvas.toDataURL('image/png');
+  const a = document.createElement('a'); a.href=url; a.download='avatar.png'; a.click();
+});
+// reset
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  state.layers = {skin:{key:'def_skin',src:state.assets.skin['def_skin']},hair:{key:'def_hair',src:state.assets.hair['def_hair']},top:{key:'def_top',src:state.assets.top['def_top']},bottom:{key:'def_bottom',src:state.assets.bottom['def_bottom']},acc:{key:'def_acc',src:state.assets.acc['def_acc']}}; 
+  // ensure first options selected
+  ['skin','hair','top','bottom','acc'].forEach(cat=>{
+    const opts = document.getElementById('opts-'+cat);
+    if(opts){ [...opts.querySelectorAll('.opt')].forEach(o=>o.classList.toggle('selected', o.dataset.key===state.layers[cat].key)); }
+  });
+  render();
+});
+
+// initial select defaults
+['skin','hair','top','bottom','acc'].forEach(cat=>{
+  state.layers[cat] = Object.values(state.assets[cat]).length ? {key:Object.keys(state.assets[cat])[0], src:Object.values(state.assets[cat])[0]} : null;
+});
+
+</script>
+</body>
+</html>
